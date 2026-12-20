@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#091522">
+<title>AQUAGUARD | Smart Flood Monitoring</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Arial,sans-serif;background:#091522;color:#eaf4ff}
+header{padding:20px 5%;display:flex;justify-content:space-between;align-items:center;background:#102337;border-bottom:1px solid #25445b}
+.logo{font-size:23px;font-weight:800;color:#43d9ee}
+.logo span{color:#fff}
+.online{color:#42e6a4;font-size:12px}
+.container{max-width:1250px;margin:auto;padding:25px 5%}
+.heading{margin-bottom:25px}
+.heading h1{font-size:27px;margin-bottom:8px}
+.heading p{color:#8fa9bd;font-size:13px}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:15px;margin-bottom:20px}
+.card{background:#142a3e;border:1px solid #24465d;border-radius:14px;padding:20px}
+.card small{color:#9ab1c5}
+.value{font-size:30px;font-weight:bold;margin:13px 0}
+.unit{font-size:14px;color:#9ab1c5}
+.green{color:#42e6a4}.yellow{color:#ffcc57}.red{color:#ff6579}
+.main{display:grid;grid-template-columns:1fr 1.5fr;gap:18px}
+.panel{background:#142a3e;border:1px solid #24465d;border-radius:15px;padding:22px;margin-bottom:18px}
+.panel h3{margin-bottom:20px}
+.tank{height:260px;width:150px;margin:20px auto;border:4px solid #8aa9bd;border-radius:12px;position:relative;overflow:hidden;background:#091c2d}
+.water{position:absolute;bottom:0;width:100%;height:35%;background:linear-gradient(#29c9e5,#0872bb);transition:height 1s ease}
+.water:before{content:"";position:absolute;top:-9px;width:200%;height:18px;border-radius:50%;background:#63e8f5;opacity:.7;animation:wave 3s linear infinite}
+@keyframes wave{to{transform:translateX(-50%)}}
+@media(prefers-reduced-motion:reduce){.water:before{animation:none}.water{transition:none}}
+.tank-label{text-align:center;color:#91adbf;font-size:12px}
+.status{padding:13px;border-radius:8px;background:#183d37;color:#42e6a4;text-align:center;font-weight:bold}
+button{border:0;background:#12a9ce;color:#fff;padding:12px 17px;border-radius:8px;cursor:pointer;margin:5px 3px;font-weight:bold}
+button:hover{background:#087caa}
+button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.secondary{background:#314c63}
+.warning{display:none;padding:15px;margin-top:15px;border-radius:9px;border:1px solid}
+.warning.warn{background:#4b4026;color:#ffcc57;border-color:#8a7233}
+.warning.crit{background:#542b35;color:#ff9aa8;border-color:#a94b5b}
+.progress{height:9px;background:#30495c;border-radius:10px;overflow:hidden;margin-top:10px}
+.progress div{height:100%;background:#2bc7e5;width:35%;transition:width .7s}
+.chart-box{position:relative;height:260px}
+footer{text-align:center;color:#71899d;font-size:12px;padding:30px}
+@media(max-width:750px){.cards{grid-template-columns:1fr 1fr}.main{grid-template-columns:1fr}header{padding:17px 5%}.heading h1{font-size:22px}}
+@media(max-width:430px){.cards{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+
+<header>
+ <div class="logo">◉ AQUA<span>GUARD</span></div>
+ <div class="online" id="connection">● DEMO ONLINE</div>
+</header>
+
+<div class="container">
+ <div class="heading">
+  <h1>Water Monitoring Dashboard</h1>
+  <p>IoT-Based Smart Water Level &amp; Flood Early Warning System</p>
+  <p style="margin-top:10px" id="clock"></p>
+ </div>
+
+ <div class="cards">
+  <div class="card">
+   <small>Current Water Level</small>
+   <div class="value" id="level">0 <span class="unit">cm</span></div>
+   <small id="distanceNote">Ultrasonic sensor reading</small>
+  </div>
+  <div class="card">
+   <small>Water Level Percentage</small>
+   <div class="value" id="percentage">0%</div>
+   <div class="progress"><div id="bar"></div></div>
+  </div>
+  <div class="card">
+   <small>System Status</small>
+   <div class="value green" id="status" aria-live="polite">NORMAL</div>
+   <small id="statusText">Water level is safe</small>
+  </div>
+ </div>
+
+ <div class="main">
+  <div>
+   <div class="panel">
+    <h3>Water Level Visualization</h3>
+    <div class="tank"><div class="water" id="water"></div></div>
+    <div class="tank-label" id="tankLabel">0% WATER LEVEL</div>
+    <div style="text-align:center;margin-top:15px">
+     <div class="status" id="alert" aria-live="polite">● NORMAL CONDITION</div>
+    </div>
+    <div class="warning" id="warning" role="alert"></div>
+   </div>
+
+   <div class="panel">
+    <h3>Sensor Information</h3>
+    <p style="color:#9ab1c5;font-size:14px;line-height:2">
+     Controller: ESP32<br>
+     Sensor: HC-SR04<br>
+     Communication: Wi-Fi<br>
+     Tank height: <span id="tankInfo"></span> cm<br>
+     Cloud: ThingSpeak (not connected)<br>
+     Data mode: <span id="mode">Simulated</span>
+    </p>
+   </div>
+  </div>
+
+  <div>
+   <div class="panel">
+    <h3>Live Water Level Graph</h3>
+    <div class="chart-box"><svg id="chart" viewBox="0 0 640 260" preserveAspectRatio="none" role="img" aria-label="Live water level graph"></svg></div>
+   </div>
+
+   <div class="panel">
+    <h3>Monitoring Controls</h3>
+    <button onclick="toggle()" id="pauseBtn">Pause</button>
+    <button class="secondary" onclick="changeLevel()">Simulate Reading</button>
+    <p style="margin-top:15px;color:#91adbf;font-size:13px">Last update: <span id="updated">Waiting...</span></p>
+    <p style="margin-top:10px;color:#91adbf;font-size:13px">Demo threshold: Warning 60% | Critical 80%</p>
+   </div>
+  </div>
+ </div>
+</div>
+
+<footer>
+ AQUAGUARD | KTU Electrical &amp; Electronics Mini Project<br>
+ Smart IoT Water Monitoring Prototype
+</footer>
+
+<script>
+/* ---------- Settings ---------- */
+const TANK_HEIGHT_CM = 150;   // distance from sensor to empty tank bottom
+const WARN_ON = 60, WARN_OFF = 57;   // hysteresis so status doesn't flicker
+const CRIT_ON = 80, CRIT_OFF = 77;
+const MAX_POINTS = 12;
+
+/* ---------- State ---------- */
+let percent = 35;
+let running = true;
+let state = 'normal';
+const labels = [], readings = [];
+
+document.getElementById('tankInfo').textContent = TANK_HEIGHT_CM;
+
+const chart = document.getElementById('chart');
+
+function updateChart() {
+  const ns = 'http://www.w3.org/2000/svg';
+  const left = 44, right = 624, top = 32, bottom = 225;
+  const plotWidth = right - left, plotHeight = bottom - top;
+  const x = i => left + (readings.length < 2 ? plotWidth / 2 : i * plotWidth / (readings.length - 1));
+  const y = value => bottom - value * plotHeight / 100;
+  chart.replaceChildren();
+
+  const add = (tag, attrs, text) => {
+    const element = document.createElementNS(ns, tag);
+    for (const [key, value] of Object.entries(attrs)) element.setAttribute(key, value);
+    if (text !== undefined) element.textContent = text;
+    chart.appendChild(element);
+    return element;
+  };
+
+  for (let value = 0; value <= 100; value += 20) {
+    const yPos = y(value);
+    add('line', { x1: left, y1: yPos, x2: right, y2: yPos, stroke: '#294157' });
+    add('text', { x: left - 8, y: yPos + 4, fill: '#9ab1c5', 'font-size': 11, 'text-anchor': 'end' }, value);
+  }
+  for (let i = 0; i < labels.length; i++) {
+    const xPos = x(i);
+    add('line', { x1: xPos, y1: top, x2: xPos, y2: bottom, stroke: '#294157', opacity: .35 });
+  }
+
+  add('line', { x1: 260, y1: 12, x2: 284, y2: 12, stroke: '#32d5ec', 'stroke-width': 2 });
+  add('text', { x: 290, y: 16, fill: '#fff', 'font-size': 12 }, 'Water Level (%)');
+
+  if (readings.length) {
+    const points = readings.map((value, i) => `${x(i)},${y(value)}`);
+    const linePath = `M ${points.join(' L ')}`;
+    const areaPath = `${linePath} L ${x(readings.length - 1)},${bottom} L ${x(0)},${bottom} Z`;
+    add('path', { d: areaPath, fill: 'rgba(50,213,236,.12)' });
+    add('path', { d: linePath, fill: 'none', stroke: '#32d5ec', 'stroke-width': 2 });
+    readings.forEach((value, i) => add('circle', {
+      cx: x(i), cy: y(value), r: 3, fill: '#32d5ec'
+    }));
+    add('text', { x: left, y: 250, fill: '#9ab1c5', 'font-size': 10, 'text-anchor': 'start' }, labels[0]);
+    if (labels.length > 1) {
+      add('text', { x: right, y: 250, fill: '#9ab1c5', 'font-size': 10, 'text-anchor': 'end' }, labels[labels.length - 1]);
+    }
+  }
+}
+
+/* Convert an HC-SR04 distance (cm from sensor to water surface) to percent */
+function distanceToPercent(distanceCm) {
+  const d = Math.max(0, Math.min(TANK_HEIGHT_CM, distanceCm));
+  return (TANK_HEIGHT_CM - d) / TANK_HEIGHT_CM * 100;
+}
+
+/* Next status with hysteresis */
+function nextState(p, prev) {
+  if (prev === 'critical') return p < CRIT_OFF ? (p >= WARN_ON ? 'warning' : 'normal') : 'critical';
+  if (prev === 'warning')  return p >= CRIT_ON ? 'critical' : (p < WARN_OFF ? 'normal' : 'warning');
+  return p >= CRIT_ON ? 'critical' : (p >= WARN_ON ? 'warning' : 'normal');
+}
+
+const UI = {
+  normal:   { label:'NORMAL',   text:'Water level is safe',          alert:'● NORMAL CONDITION',   cls:'green',  bg:'#183d37', fg:'#42e6a4', msg:'' },
+  warning:  { label:'WARNING',  text:'Water level is rising',        alert:'● WARNING CONDITION',  cls:'yellow', bg:'#4b4026', fg:'#ffcc57', msg:'⚠ Water level is high. Keep watching the monitoring location.' },
+  critical: { label:'CRITICAL', text:'Flood risk. Take action now',  alert:'● CRITICAL WATER LEVEL', cls:'red',  bg:'#542b35', fg:'#ff8294', msg:'⚠ Critical water level! Check the monitoring location immediately.' }
+};
+
+function update(value) {
+  percent = Math.max(0, Math.min(100, value));
+  const p = Math.round(percent);
+  const levelCm = Math.round(TANK_HEIGHT_CM * percent / 100);
+  const distanceCm = TANK_HEIGHT_CM - levelCm;
+
+  document.getElementById('level').innerHTML = levelCm + ' <span class="unit">cm</span>';
+  document.getElementById('distanceNote').textContent = 'Sensor distance to water: ' + distanceCm + ' cm';
+  document.getElementById('percentage').textContent = p + '%';
+  document.getElementById('water').style.height = percent + '%';
+  document.getElementById('bar').style.width = percent + '%';
+  document.getElementById('tankLabel').textContent = p + '% WATER LEVEL';
+
+  state = nextState(percent, state);
+  const u = UI[state];
+  const status = document.getElementById('status');
+  const alertEl = document.getElementById('alert');
+  const warning = document.getElementById('warning');
+
+  status.textContent = u.label;
+  status.className = 'value ' + u.cls;
+  document.getElementById('statusText').textContent = u.text;
+  alertEl.textContent = u.alert;
+  alertEl.style.background = u.bg;
+  alertEl.style.color = u.fg;
+
+  if (u.msg) {
+    warning.textContent = u.msg;
+    warning.className = 'warning ' + (state === 'critical' ? 'crit' : 'warn');
+    warning.style.display = 'block';
+  } else {
+    warning.style.display = 'none';
+  }
+
+  const time = new Date().toLocaleTimeString();
+  labels.push(time);
+  readings.push(p);
+  if (labels.length > MAX_POINTS) { labels.shift(); readings.shift(); }
+  updateChart();
+  document.getElementById('updated').textContent = time;
+}
+
+/* Simulated sensor: random walk that drifts back toward a 40% baseline */
+function simulateNext() {
+  const drift = (40 - percent) * 0.05;
+  return percent + drift + (Math.random() * 10 - 5);
+}
+
+function changeLevel() { update(Math.floor(Math.random() * 101)); }
+
+function toggle() {
+  running = !running;
+  document.getElementById('connection').textContent = running ? '● DEMO ONLINE' : '● SIMULATION PAUSED';
+  document.getElementById('pauseBtn').textContent = running ? 'Pause' : 'Resume';
+}
+
+/* ---------- Real data placeholder (ThingSpeak) ----------
+   To use real ESP32 data, fill in these two values, then replace the
+   simulateNext() call in the interval below with fetchThingSpeak().
+   The field should hold the HC-SR04 distance in cm. */
+const THINGSPEAK_CHANNEL = '';   // e.g. '1234567'
+const THINGSPEAK_READ_KEY = '';  // leave '' for a public channel
+async function fetchThingSpeak() {
+  if (!THINGSPEAK_CHANNEL) return null;
+  try {
+    let url = 'https://api.thingspeak.com/channels/' + THINGSPEAK_CHANNEL + '/fields/1/last.json';
+    if (THINGSPEAK_READ_KEY) url += '?api_key=' + THINGSPEAK_READ_KEY;
+    const res = await fetch(url);
+    const data = await res.json();
+    return distanceToPercent(parseFloat(data.field1));
+  } catch (e) {
+    console.error('ThingSpeak error:', e);
+    return null;
+  }
+}
+
+setInterval(() => {
+  document.getElementById('clock').textContent = 'Date & Time: ' + new Date().toLocaleString();
+}, 1000);
+
+setInterval(() => { if (running) update(simulateNext()); }, 3000);
+
+update(35);
+</script>
+</body>
+</html>
